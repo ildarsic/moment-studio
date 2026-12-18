@@ -50,3 +50,40 @@ if(form){
  };
 }
 
+function carousel(id,items){
+ const el=document.getElementById(id);if(!el)return;
+ const photo=el.querySelector('.studio-image'),ctrl=document.createElement('div');
+ ctrl.className='controls';ctrl.innerHTML='<button aria-label="Назад">←</button><span></span><button aria-label="Вперёд">→</button><button aria-label="Пауза">Ⅱ</button>';
+ el.querySelector('.studio-copy').append(ctrl);
+ const [prev,num,next,pause]=ctrl.children;
+ let pos=0,timer;
+ function draw(n){
+ pos=(n+items.length)%items.length;
+ const [img,title,desc,cost]=items[pos];
+ photo.style.backgroundImage='url(images/'+img+'.jpg)';
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)photo.animate([{opacity:.35},{opacity:1}],{duration:650});
+ el.querySelector('h2').textContent=title;el.querySelector('.desc').textContent=desc;el.querySelector('strong').textContent=cost;
+ num.textContent=(pos+1)+' / '+items.length;
+ }
+ function play(on){clearInterval(timer);timer=on?setInterval(()=>draw(pos+1),5500):null;pause.textContent=on?'Ⅱ':'▶';pause.setAttribute('aria-label',on?'Пауза':'Воспроизвести')}
+ prev.onclick=()=>{play(false);draw(pos-1)};next.onclick=()=>{play(false);draw(pos+1)};pause.onclick=()=>play(!timer);
+ draw(0);play(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+carousel('rooms',[[7,'Лофт','45 м² · Высокие окна, тёмные стены и выразительные тени.','2 000 ₽ / час'],[9,'Минимал','38 м² · Светлое пространство для съёмки с естественным светом.','1 800 ₽ / час'],[8,'Гостиная','52 м² · Мягкая мебель и тёплые оттенки для семейных кадров.','2 200 ₽ / час']]);
+carousel('works',[[25,'На пленэре','Солнце, ветер и движение в кадре.','01   /   НА ПРИРОДЕ'],[18,'Портрет','Один источник света и тёмный фон.','02   /   СТУДИЯ'],[11,'Вечер','Репортаж с праздника в кругу друзей.','03   /   СОБЫТИЯ']]);
+if(form){
+ const hall=form.elements.studio,kind=form.elements.event;
+ kind.onchange=()=>hall.required=kind.value==='Аренда зала';kind.onchange();
+ if(location.origin==='http://127.0.0.1:3186'){
+ const msg=document.querySelector('#formMessage'),submit=form.querySelector('[type=submit]');
+ submit.textContent='Отправить заявку';msg.textContent='Данные сохраняются в локальной базе на этом компьютере.';
+ form.onsubmit=async e=>{
+ e.preventDefault();submit.disabled=true;
+ const body=Object.fromEntries(new FormData(form));body.studio_id=Number(body.studio)||null;
+ try{const r=await fetch('/api/applications',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const data=await r.json();msg.textContent=r.ok?'Заявка № '+data.id+' сохранена. Ожидает подтверждения.':data.error;
+ if(r.ok){form.reset();kind.onchange()}
+ }catch{msg.textContent='Сервер недоступен. Проверьте запуск приложения.'}finally{submit.disabled=false}
+ };
+ }
+}
